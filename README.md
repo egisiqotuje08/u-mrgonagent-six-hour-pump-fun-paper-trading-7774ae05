@@ -12,9 +12,14 @@ designed from measurements of the dev window:
   price is a pure function of real reserve (multiple = ((30+rq)/30)^2), so the tradeable
   signal is reserve dynamics. The bot enters young coins that built reserve fast
   (rq >= 36 peak) and pulled back 24-45% from peak reserve while selling abates, or coins
-  whose reserve held a shelf above 24 SOL for 50 slots. Size grows only as reserve crosses
-  milestones (30/42/55/68 SOL) toward completion (~14.7x create price), with staged
-  scale-outs and a reserve-based stop.
+  whose reserve held a shelf above 24 SOL for 50 slots — **only when at least 150 distinct
+  non-creator buyers have already traded the coin**. Dev-window forensics show the large
+  losses are single-slot rugs (real reserve 61→3 SOL in one slot, unexitable at 2-slot
+  latency) on thin-breadth coins (89–180 lifetime buyers), while completion-track winners
+  carry 330–760 buyers; the breadth gate filters the rugs at entry, which is what makes an
+  8 SOL velocity stake safe. Size grows only as reserve crosses milestones (30/42/55/68 SOL)
+  toward completion (~14.7x create price), with staged scale-outs (55% banked at +35%),
+  a reserve-based stop, and a proven-position stop tightened to 20%.
 - **Liquid dip (`dipx`)** — buys 30-55% drawdowns from the 1200-slot high on liquid curves
   (reserve >= 15 SOL) whose creator never sold, with fast partial take-profits; dips
   entered at reserve >= 40 SOL get wider completion-ride exits and a larger stake.
