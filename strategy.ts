@@ -34,7 +34,7 @@
 
 import type { Batch, BotState, Mark, OrderInput, Pubkey } from './vendor/makefun-bot.ts';
 
-export type Mech = 'surge' | 'dipx' | 'apex' | 'secondwave' | 'launch' | 'velocity' | 'pyr';
+export type Mech = 'surge' | 'dipx' | 'apex' | 'secondwave' | 'launch' | 'velocity' | 'pyr' | 'fb';
 
 export interface Params {
   mechs: Mech[];
@@ -88,11 +88,10 @@ export interface Params {
   pyVelMax: number; pyBuyersTotal: number; pyBuyers180: number; pyTop1: number; pyTop3: number;
   pyMedianBuy: number; pyInitA: number; pyInitB: number; pyBuySlip: number; pySl: number;
   pyRqStop: number; pyScoutHold: number; pyTrimRq: number; pyTrimFrac: number; pyMaxHold: number;
+  eqScaleCap: number; ddHalfAt: number; ddHalfScale: number; ddStopAt: number; ddStopScale: number;
+  mceOn: number; mceGate: number; fbOn: number; compV2: number; slicerV2: number; capMintFrac: number;
   rideRq: number;
   vcRide: number; dpRide: number; vcRung: number; trLo: number; trMid: number; trHi: number; trimRq: number; trimFrac: number;
-  // rug defenses (qc round): breadth gates, dipx rq cap, creator-sell block, milestone-add gate
-  dpMaxRq: number; vcMinBuyers: number; vcMinBuyers180: number; dpHiMinBuyers: number;
-  vcDevSellBlock: number; addBuyers55: number; addHold55: number;
   // guardrail probes
   probes: boolean; probeSol: number; probeTarget: number; probePaceSlots: number;
 }
@@ -111,10 +110,10 @@ const BASE: Params = {
   lcSl: 0.16, lcTp1: 0.9, lcTp1Frac: 0.45, lcTrail: 0.26, lcTrailArm: 0.55,
   lcMaxHold: 500, lcBuySlip: 10000, lcMaxOpen: 2,
   dpH: 1200, dpDdMin: 0.26, dpDdMax: 0.55, dpMinRq: 20, dpMinAge: 200,
-  dpStake: 2.2, dpTp1: 0.09, dpTp1Frac: 0.5, dpTp: 0.24, dpSl: 0.12,
-  dpTrail: 0.06, dpTrailArm: 0.08, dpMaxHold: 800, dpBuySlip: 120,
+  dpStake: 1.5, dpTp1: 0.09, dpTp1Frac: 0.5, dpTp: 0.24, dpSl: 0.12,
+  dpTrail: 0.1, dpTrailArm: 0.08, dpMaxHold: 800, dpBuySlip: 120,
   dpHiRq: 40, dpHiTp1: 0.3, dpHiTp1Frac: 0.4, dpHiTp2: 1.0, dpHiTp2Frac: 0.3,
-  dpHiTrail: 0.18, dpHiTrailArm: 0.5, dpHiMaxHold: 2000, dpHiSl: 0.18, dpStakeHi: 6.0,
+  dpHiTrail: 0.18, dpHiTrailArm: 0.5, dpHiMaxHold: 2000, dpHiSl: 0.15, dpStakeHi: 7.0,
   apMinAge: 100, apMinRq: 22, apDdMin: 0.06, apDdMax: 0.22, apMinNet: 2.0,
   apMinBuyers: 8, apStake: 2.2,
   apInit: 0.4, apAdd: 0.4, apSl: 0.13, apTp1: 0.6, apTp1Frac: 0.35, apTp2: 1.5,
@@ -125,26 +124,24 @@ const BASE: Params = {
   swFadeNet: -1.2, swMaxHold: 1200, swBuySlip: 250,
   vcMaxAge: 90, vcMinRq: 12, vcMaxVel: 90, vcMinNet60: 4, vcMinBuyers60: 5,
   vcCrossRq: 35, vcCrossMaxAge: 300, vcCrossMaxVel: 220,
-  vcStake: 4.2, vcInit: 0.5, vcAdd: 0.85, vcSl: 0.13, vcSlProven: 0.3, vcRqStop: 0.6,
+  vcStake: 5.4, vcInit: 0.5, vcAdd: 0.85, vcSl: 0.13, vcSlProven: 0.3, vcRqStop: 0.6,
   vcTp1: 0.35, vcTp1Frac: 0.4, vcTp2: 1.2, vcTp2Frac: 0.3,
   vcTrail: 0.22, vcTrailArm: 0.7, vcMaxHold: 2500, vcBuySlip: 500, vcDevExitRq: 55,
-  vcMinPeakRq: 36, vcDdLo: 0.24, vcDdHi: 0.45, vcShelfRq: 23, vcAgeLo: 100, vcAgeHi: 1500, vcMaxEntryRq: 48,
-  vcVelMax2: 400, vcNet30Min: -0.5, vcShelfCrossRq: 30, vcShelfMinRq50: 24, vcShelfNet50: 3,
+  vcMinPeakRq: 36, vcDdLo: 0.24, vcDdHi: 0.45, vcShelfRq: 20, vcAgeLo: 100, vcAgeHi: 1500, vcMaxEntryRq: 62,
+  vcVelMax2: 400, vcNet30Min: -0.5, vcShelfCrossRq: 35, vcShelfMinRq50: 24, vcShelfNet50: 6,
   pyAgeLo: 120, pyAgeHi: 1800, pyRqLo: 22, pyRqHi: 42, pyPeak300: 28,
   pyDdLo: 0.18, pyDdHi: 0.44, pyTurnMult: 1.04, pyClimax30: 0.14, pyMaxBuy30Frac: 0.12,
   pyVelMax: 0.25, pyBuyersTotal: 28, pyBuyers180: 8, pyTop1: 0.16, pyTop3: 0.36,
   pyMedianBuy: 1.2, pyInitA: 0.75, pyInitB: 1.0, pyBuySlip: 400, pySl: 0.15,
   pyRqStop: 0.78, pyScoutHold: 420, pyTrimRq: 74, pyTrimFrac: 0.25, pyMaxHold: 4000,
+  eqScaleCap: 2.6, ddHalfAt: 0.18, ddHalfScale: 0.5, ddStopAt: 0.4, ddStopScale: 0.15,
+  mceOn: 0, mceGate: 35, fbOn: 0, compV2: 0, slicerV2: 0, capMintFrac: 9,
   rideRq: 55,
   vcRide: 0, dpRide: 0, vcRung: 0, trLo: 0.76, trMid: 0.8, trHi: 0.84, trimRq: 74, trimFrac: 0.25,
-  dpMaxRq: 999, vcMinBuyers: 0, vcMinBuyers180: 0, dpHiMinBuyers: 0,
-  vcDevSellBlock: 999, addBuyers55: 0, addHold55: 0,
   probes: true, probeSol: 0.011, probeTarget: 24, probePaceSlots: 2500,
 };
 
 export const VARIANTS: Record<string, Params> = {
-  c9: { ...BASE, mechs: ['velocity', 'dipx'], vcMinBuyers: 150, vcStake: 8.0, vcSlProven: 0.2, dpStakeHi: 7.5, vcTp1Frac: 0.55, dpHiTp1Frac: 0.55 },
-  c9v10: { ...BASE, mechs: ['velocity', 'dipx'], vcMinBuyers: 150, vcStake: 10.0, vcSlProven: 0.2, dpStakeHi: 7.5, vcTp1Frac: 0.55, dpHiTp1Frac: 0.55 },
   surge: { ...BASE, mechs: ['surge'] },
   launch: { ...BASE, mechs: ['launch'] },
   dipx: { ...BASE, mechs: ['dipx'] },
@@ -153,6 +150,7 @@ export const VARIANTS: Record<string, Params> = {
   velocity: { ...BASE, mechs: ['velocity'] },
   combo: { ...BASE, mechs: ['velocity', 'dipx'] },
   combo8: { ...BASE, mechs: ['velocity', 'dipx', 'pyr'] },
+  combo9m: { ...BASE, mechs: ['velocity', 'dipx', 'fb'] },
   combo8b: { ...BASE, mechs: ['pyr', 'dipx'] },
   combo9: { ...BASE, mechs: ['pyr', 'dipx'] },
   pyronly: { ...BASE, mechs: ['pyr'] },
@@ -163,7 +161,7 @@ export const VARIANTS: Record<string, Params> = {
   combo_all: { ...BASE },
 };
 
-export const ACTIVE = 'c9';
+export const ACTIVE = 'combo9m';
 
 const BPS = 10_000n;
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
@@ -193,6 +191,7 @@ interface Tape {
   devLastSell: number;
   devBuy: bigint;
   rq10Slot: number;
+  rq40Slot: number;
   peakRq: number;
   buyersTotal: Set<Pubkey>;
   devSellSol: bigint;
@@ -215,6 +214,7 @@ interface Held {
   peakVal: bigint;
   tpStage: number;
   peakRqHeld: number;
+  tier: number;
   costRqSolSum: number;
   devSellBase: bigint;
   exiting: boolean;
@@ -222,7 +222,7 @@ interface Held {
   milestonesHit: number;
 }
 
-interface PendingInfo { mech: Mech | 'probe'; stakeTarget: bigint; decisionPrice: number; entryHigh: number; entryRq: number }
+interface PendingInfo { mech: Mech | 'probe'; stakeTarget: bigint; decisionPrice: number; entryHigh: number; entryRq: number; tier?: number }
 
 export function createStrategy(p: Params) {
   const tapes = new Map<Pubkey, Tape>();
@@ -236,7 +236,7 @@ export function createStrategy(p: Params) {
   function tape(mint: Pubkey, created: number, creator: Pubkey, p0: number): Tape {
     let t = tapes.get(mint);
     if (t === undefined) {
-      t = { created, creator, p0, trades: [], devSold: false, devLastSell: -1, devBuy: 0n, rq10Slot: -1, peakRq: 0, buyersTotal: new Set<Pubkey>(), devSellSol: 0n, entries: 0, coolUntil: -1, lastTradeSlot: created, complete: false };
+      t = { created, creator, p0, trades: [], devSold: false, devLastSell: -1, devBuy: 0n, rq10Slot: -1, rq40Slot: -1, peakRq: 0, buyersTotal: new Set<Pubkey>(), devSellSol: 0n, entries: 0, coolUntil: -1, lastTradeSlot: created, complete: false };
       tapes.set(mint, t);
     }
     return t;
@@ -321,8 +321,7 @@ export function createStrategy(p: Params) {
 
   function dipxSig(t: Tape, slot: number, pr: number, rq: number): Sig | null {
     const age = slot - t.created;
-    if (age < p.dpMinAge || rq < p.dpMinRq || rq > p.dpMaxRq || t.devSold) return null;
-    if (rq >= p.dpHiRq && t.buyersTotal.size < p.dpHiMinBuyers) return null;
+    if (age < p.dpMinAge || rq < p.dpMinRq || t.devSold) return null;
     const { hi, n } = highLow(t, slot, p.dpH);
     if (hi <= 0 || n < 10) return null;
     const dd = 1 - pr / hi;
@@ -379,8 +378,6 @@ export function createStrategy(p: Params) {
   function velocitySig(t: Tape, slot: number, pr: number, rq: number): Sig | null {
     if (t.rq10Slot < 0 || rq >= p.vcMaxEntryRq) return null;
     if (t.devSold && t.devLastSell > slot - 200) return null;
-    if (Number(t.devSellSol) / 1e9 >= p.vcDevSellBlock) return null;
-    if (t.buyersTotal.size < p.vcMinBuyers) return null;
     const age = slot - t.created;
     const vel = slot - t.rq10Slot;
     // A: reserve-shelf dip on a young coin that built reserve fast — enter the pullback
@@ -395,7 +392,6 @@ export function createStrategy(p: Params) {
     if (!shelfDip && !sustained) return null;
     const w30 = win(t, slot, 30);
     if (!w30.seen || w30.netSol < p.vcNet30Min) return null;
-    if (p.vcMinBuyers180 > 0) { const w180 = win(t, slot, 180); if (!w180.seen || w180.buyers < p.vcMinBuyers180) return null; }
     return { mech: 'velocity', score: rq / 10 + (sustained ? 2 : 0), stakeSol: p.vcStake, slip: p.vcBuySlip, hi: pr };
   }
 
@@ -473,10 +469,47 @@ export function createStrategy(p: Params) {
     return { mech: 'pyr', score: rq / 10 + w180.buyers / 4, stakeSol: rq < 32 ? p.pyInitA : p.pyInitB, slip: p.pyBuySlip, hi: pr };
   }
 
+  /** MCE conviction score S (0-100): creator intact 30, build velocity 30, organic breadth 25,
+   *  curve geometry 15. Tiers: A+ >=80 (1.5x stake, runner exits), B 55-80 (1.0x), C 35-55 (0.55x). */
+  function conviction(t: Tape, slot: number, rq: number): number {
+    let S = 0;
+    if (!t.devSold) S += 30;
+    if (t.rq10Slot >= 0) {
+      const v = (rq - 10) / Math.max(1, slot - t.rq10Slot);
+      S += 30 * Math.min(1, Math.max(0, (v - 0.06) / 0.14));
+    }
+    const w120 = win(t, slot, 120);
+    const w60 = win(t, slot, 60);
+    const buyRatio = w60.seen && (2 * w60.buySol - w60.netSol) > 0 ? w60.buySol / (2 * w60.buySol - w60.netSol) : 0;
+    if (w120.seen && topShares(t, slot, 60).top1 <= 0.18 && buyRatio >= 0.6) {
+      S += 25 * Math.min(1, Math.max(0, (w120.buyers - 10) / 12));
+    }
+    const age = slot - t.created;
+    if (age >= 120 && rq >= 20 && rq <= 50) S += 15;
+    else if (age >= 120 && rq > 50 && rq <= 68) S += 8;
+    return S;
+  }
+
+  /** Fast-breakout bypass: vertical graduation runs the shelf entry misses (rq already near
+   *  peak). Only on A+ conviction with a fast rq10->rq40 build; tight reserve stop. */
+  function fbSig(t: Tape, slot: number, pr: number, rq: number): Sig | null {
+    if (p.fbOn < 1) return null;
+    const age = slot - t.created;
+    if (age < 120 || age > 2200 || rq < 42 || rq > 68 || t.devSold) return null;
+    if (t.rq10Slot < 0 || t.rq40Slot < 0 || t.rq40Slot - t.rq10Slot > 150) {
+      if (rq - rqAgo(t, slot, 40) < 8) return null;
+    }
+    if (t.peakRq <= 0 || rq < 0.93 * t.peakRq) return null;
+    if (topShares(t, slot, null).top3 > 0.35) return null;
+    if (conviction(t, slot, rq) < 80) return null;
+    const stake = Math.min(3.6, Math.max(2.2, 3.6 - 0.14 * Math.max(0, rq - 58)));
+    return { mech: 'fb', score: rq / 8, stakeSol: stake, slip: 400, hi: pr };
+  }
+
   const SIGS: Record<Mech, (t: Tape, slot: number, pr: number, rq: number) => Sig | null> = {
-    surge: surgeSig, dipx: dipxSig, apex: apexSig, secondwave: secondwaveSig, launch: launchSig, velocity: velocitySig, pyr: pyrSig,
+    surge: surgeSig, dipx: dipxSig, apex: apexSig, secondwave: secondwaveSig, launch: launchSig, velocity: velocitySig, pyr: pyrSig, fb: fbSig,
   };
-  const MECH_W: Record<Mech, number> = { apex: 1.3, surge: 1.0, secondwave: 0.9, dipx: 0.8, launch: 0.5, velocity: 1.2, pyr: 1.3 };
+  const MECH_W: Record<Mech, number> = { apex: 1.3, surge: 1.0, secondwave: 0.9, dipx: 0.8, launch: 0.5, velocity: 1.2, pyr: 1.3, fb: 1.35 };
 
   function exitParams(mech: Mech, h?: Held) {
     switch (mech) {
@@ -490,6 +523,7 @@ export function createStrategy(p: Params) {
       case 'launch': return { sl: p.lcSl, tp1: p.lcTp1, tp1Frac: p.lcTp1Frac, tp2: Infinity, tp2Frac: 1, trail: p.lcTrail, trailArm: p.lcTrailArm, fade: -Infinity, maxHold: p.lcMaxHold };
       case 'velocity': return { sl: p.vcSl, tp1: p.vcTp1, tp1Frac: p.vcTp1Frac, tp2: p.vcTp2, tp2Frac: p.vcTp2Frac, trail: p.vcTrail, trailArm: p.vcTrailArm, fade: -Infinity, maxHold: p.vcMaxHold };
       case 'pyr': return { sl: p.pySl, tp1: Infinity, tp1Frac: 0, tp2: Infinity, tp2Frac: 1, trail: 0.2, trailArm: 0.32, fade: -Infinity, maxHold: p.pyMaxHold };
+      case 'fb': return { sl: 0.12, tp1: 0.45, tp1Frac: 0.35, tp2: Infinity, tp2Frac: 1, trail: 0.14, trailArm: 0.22, fade: -Infinity, maxHold: 3000 };
     }
   }
 
@@ -512,7 +546,7 @@ export function createStrategy(p: Params) {
             entryHigh: info?.entryHigh ?? 0,
             entryRq: info?.entryRq ?? 0, stakeTarget: info?.stakeTarget ?? 0n, bought: 0n,
             lastBuyPrice: info?.decisionPrice ?? 0, lastBuySlot: f.slot, peakVal: 0n,
-            tpStage: 0, peakRqHeld: info?.entryRq ?? 0, costRqSolSum: 0, devSellBase: tapes.get(f.mint)?.devSellSol ?? 0n,
+            tpStage: 0, peakRqHeld: info?.entryRq ?? 0, tier: info?.tier ?? 1, costRqSolSum: 0, devSellBase: tapes.get(f.mint)?.devSellSol ?? 0n,
             exiting: false, exitAll: false, milestonesHit: 0,
           };
           held.set(f.mint, h);
@@ -556,6 +590,7 @@ export function createStrategy(p: Params) {
         const rqNow = Number(BigInt(e.real_quote_reserves)) / 1e9;
         if (rqNow > t.peakRq) t.peakRq = rqNow;
         if (t.rq10Slot < 0 && rqNow >= 10) t.rq10Slot = e.slot;
+        if (t.rq40Slot < 0 && rqNow >= 40) t.rq40Slot = e.slot;
         if (e.user === t.creator) {
           if (e.is_buy) t.devBuy += BigInt(e.quote_amount);
           else { t.devSold = true; t.devLastSell = e.slot; t.devSellSol += BigInt(e.quote_amount); }
@@ -606,7 +641,20 @@ export function createStrategy(p: Params) {
       let amt = tokens;
       if (mark !== undefined) {
         const { q, rq } = sellQuote(mark, tokens, txFee);
-        if (rq > 0n && q > (rq * 55n) / 100n) {
+        if (p.slicerV2 >= 1 && rq > 0n) {
+          const rqSol = Number(rq) / 1e9;
+          const tS = tapes.get(mint);
+          const rq4 = tS !== undefined ? rqAgo(tS, slot, 4) : rqSol;
+          const vDrop = Math.max(0, (rq4 - rqSol) / 4);
+          const rqEff = Math.max(0.6 * rqSol, rqSol - 2.5 * vDrop - 0.08 * rqSol);
+          const alpha = slip >= 10000 ? 0.24 : 0.34;
+          const capQ = BigInt(Math.round(alpha * rqEff * 1e9));
+          if (q > capQ && capQ > 0n) {
+            const f = Number(capQ) / Math.max(1, Number(q));
+            amt = (tokens * BigInt(Math.max(1, Math.floor(f * 1000)))) / 1000n;
+            if (amt <= 0n) amt = tokens / 4n;
+          }
+        } else if (rq > 0n && q > (rq * 55n) / 100n) {
           const f = Number((rq * 52n) / 100n) / Math.max(1, Number(q));
           amt = (tokens * BigInt(Math.max(1, Math.floor(f * 1000)))) / 1000n;
           if (amt <= 0n) amt = tokens / 4n;
@@ -626,7 +674,31 @@ export function createStrategy(p: Params) {
     for (const [mint, pos] of state.positions) equity += sellQuote(marks.get(mint), pos.token_amount, txFee).net;
     if (equity > peakEquity) peakEquity = equity;
     const ddNow = peakEquity > 0n ? Number(peakEquity - equity) / Number(peakEquity) : 0;
-    const stakeScale = ddNow > 0.4 ? 0 : ddNow > 0.3 ? 0.5 : 1;
+    let stakeScale = ddNow > p.ddStopAt ? p.ddStopScale : ddNow > p.ddHalfAt ? p.ddHalfScale : 1;
+    // equity compounding: stakes and exposure cap scale with equity above the 10 SOL start,
+    // so a winning window presses its edge instead of leaving capital idle
+    let eqMult = Math.min(p.eqScaleCap, Math.max(1, Number(equity) / 1e10));
+    if (p.compV2 >= 1) {
+      // realized-anchored compounding: unbanked gains count 25%, losses 100%; smooth DD brake
+      let eCons = Number(state.cash) / 1e9;
+      for (const [m2, pos2] of state.positions) {
+        const mtm = Number(sellQuote(marks.get(m2), pos2.token_amount, txFee).net) / 1e9;
+        eCons += Math.min(Number(pos2.cost_lamports) / 1e9, mtm);
+      }
+      const eMtm = Number(equity) / 1e9;
+      const eEff = 0.75 * eCons + 0.25 * eMtm;
+      const g = eEff >= 10 ? Math.min(p.eqScaleCap, 1 + 1.05 * (eEff / 10 - 1)) : Math.max(0.55, Math.pow(eEff / 10, 1.25));
+      const dd = 1 - eMtm / Math.max(10, Number(peakEquity) / 1e9);
+      let b = 1;
+      if (dd >= 0.35) b = 0;
+      else if (dd > 0.3) b = 0.18;
+      else if (dd > 0.22) b = 0.55 - 3.75 * (dd - 0.22);
+      else if (dd > 0.12) b = 1 - 4.5 * (dd - 0.12);
+      if (eMtm < 9.2 && dd > 0.08) b = Math.min(b, Math.max(0.45, 1 - 5 * (dd - 0.08)));
+      if (eCons >= 11.5 && dd < 0.26) b = Math.max(b, 0.55);
+      stakeScale = b <= 0 ? 0 : Math.min(2.6, Math.max(0.2, g * b));
+      eqMult = 1;
+    }
 
     // ---- exits
     for (const [mint, h] of held.entries()) {
@@ -683,21 +755,27 @@ export function createStrategy(p: Params) {
       // velocity rides tolerate a creator sell once reserve is deep — profit-taking into a completing curve)
       if (t.devLastSell > h.openedSlot && !(riding && h.tpStage >= 1) && !(h.mech === 'velocity' && rqNow >= p.vcDevExitRq)) {
         sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; acted = true;
-      } else if (h.tpStage === 0 && ge(1 + ep.tp1)) {
-        const amt = (pos.token_amount * BigInt(Math.round(ep.tp1Frac * 1000))) / 1000n;
+      } else if (h.tier === 2 && rqNow >= 83.5) {
+        sendSell(mint, pos.token_amount, 3000, true); h.exitAll = true; acted = true;
+      } else if (h.tpStage === 0 && (ge(1 + ep.tp1) || (h.mech === 'fb' && rqNow >= 75))) {
+        const frac = h.tier === 2 ? 0.25 : ep.tp1Frac;
+        const amt = (pos.token_amount * BigInt(Math.round(frac * 1000))) / 1000n;
         if (sendSell(mint, amt > 0n ? amt : pos.token_amount, 3000, true)) { h.tpStage = 1; h.exiting = false; acted = true; }
-      } else if (h.tpStage === 1 && ep.tp2 !== Infinity && ge(1 + ep.tp2)) {
-        if (ep.tp2Frac >= 1) { sendSell(mint, pos.token_amount, 3000, true); h.exitAll = true; }
+      } else if (h.tpStage === 1 && ((ep.tp2 !== Infinity && ge(1 + ep.tp2)) || (h.tier === 2 && rqNow >= 68))) {
+        const frac2 = h.tier === 2 ? 0.25 : ep.tp2Frac;
+        if (frac2 >= 1) { sendSell(mint, pos.token_amount, 3000, true); h.exitAll = true; }
         else {
-          const amt = (pos.token_amount * BigInt(Math.round(ep.tp2Frac * 1000))) / 1000n;
+          const amt = (pos.token_amount * BigInt(Math.round(frac2 * 1000))) / 1000n;
           if (sendSell(mint, amt > 0n ? amt : pos.token_amount, 3000, true)) h.exiting = false;
         }
         h.tpStage = 2; acted = true;
       }
       if (!acted) {
-        const trail = riding ? Math.max(ep.trail, 0.22) : ep.trail;
+        const trail = h.tier === 2 && rqNow >= 70 ? 0.14 : riding ? Math.max(ep.trail, 0.22) : ep.trail;
         const trailArm = riding ? Math.max(ep.trailArm, 0.4) : ep.trailArm;
-        if (h.mech === 'velocity' && h.entryRq > 0 && rqNow <= h.entryRq * p.vcRqStop) { sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; }
+        if (h.mech === 'fb' && h.entryRq > 0 && rqNow < h.entryRq * 0.88) { sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; }
+        else if (h.mech === 'fb' && heldSlots >= 55 && rqNow < h.entryRq + 3) { sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; }
+        else if (h.mech === 'velocity' && h.entryRq > 0 && rqNow <= h.entryRq * p.vcRqStop) { sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; }
         else if (le(1 - (h.mech === 'velocity' && h.milestonesHit >= 1 ? p.vcSlProven : ep.sl))) { sendSell(mint, pos.token_amount, 10000, true); h.exitAll = true; }
         else if (cost > 0n && h.peakVal * 10000n >= cost * BigInt(Math.round((1 + trailArm) * 10000)) && val * 10000n <= h.peakVal * BigInt(Math.round((1 - trail) * 10000))) {
           sendSell(mint, pos.token_amount, 3000, true); h.exitAll = true;
@@ -718,7 +796,7 @@ export function createStrategy(p: Params) {
     let exposure = 0n;
     for (const pos of state.positions.values()) exposure += pos.cost_lamports;
     for (const o of state.pending.values()) if (o.order.side === 'buy') exposure += BigInt(o.order.quote_lamports);
-    const exposureCap = BigInt(Math.round(p.exposureCap * 1e9));
+    const exposureCap = BigInt(Math.round(Math.min(p.exposureCap * eqMult * (p.compV2 >= 1 ? stakeScale : 1), (Number(equity) / 1e9) * 0.92) * 1e9));
     for (const [mint, h] of held.entries()) {
       if (h.mech === 'probe' || h.exiting || h.exitAll) continue;
       if (!state.positions.has(mint) || hasPending(mint, 'buy')) continue;
@@ -757,12 +835,7 @@ export function createStrategy(p: Params) {
         const rqNow = Number(curve.real_quote_reserves) / 1e9;
         const MILESTONES = [30, 42, 55, 68];
         const next = MILESTONES[h.milestonesHit];
-        let gate55 = true;
-        if (next !== undefined && next >= 55) {
-          if (t.buyersTotal.size < p.addBuyers55) gate55 = false;
-          if (p.addHold55 > 0) { const wH = win(t, slot, p.addHold55); if (!wH.seen || wH.minRq < next * 0.92) gate55 = false; }
-        }
-        if (next !== undefined && rqNow >= next && rqNow >= t.peakRq * 0.85 && !t.devSold && gate55) {
+        if (next !== undefined && rqNow >= next && rqNow >= t.peakRq * 0.85 && !t.devSold) {
           ok = true;
           h.milestonesHit++;
         } else if (h.bought < h.stakeTarget / 3n && rqNow >= h.entryRq * 0.95 && w10.netSol > 0) {
@@ -773,6 +846,8 @@ export function createStrategy(p: Params) {
       } else if (h.mech === 'launch') {
         // size only after proof: price up lcAddMult from entry with inflow still positive
         ok = h.entryPrice > 0 && pr >= h.entryPrice * p.lcAddMult && pr >= h.lastBuyPrice * 1.02 && w10.netSol > 0.2;
+      } else if (h.mech === 'fb') {
+        ok = h.entryPrice > 0 && pr >= h.entryPrice * 0.98 && w10.netSol >= 0;
       } else if (h.mech === 'dipx') {
         ok = h.entryPrice > 0 && pr >= h.entryPrice * 0.92 && pr <= h.entryPrice * 1.06;
       } else {
@@ -828,14 +903,28 @@ export function createStrategy(p: Params) {
         if (slotsFree <= 0) break;
         if (c.sig.mech === 'launch' && launchOpen >= p.lcMaxOpen) continue;
         if (c.sig.mech === 'pyr' && pyrOpen >= 2) continue;
-        const stakeTarget = BigInt(Math.round(c.sig.stakeSol * stakeScale * 1e9));
+        let tierMult = 1;
+        let tier = 1;
+        if (p.mceOn >= 1 && c.sig.mech !== 'fb') {
+          const tC = tapes.get(c.mint);
+          const S = tC !== undefined ? conviction(tC, slot, c.rq) : 0;
+          if (S < p.mceGate) continue;
+          tier = S >= 80 ? 2 : S >= 55 ? 1 : 0;
+          tierMult = tier === 2 ? 1.5 : tier === 1 ? 1 : 0.55;
+        } else if (c.sig.mech === 'fb') tier = 2;
+        let stakeSolT = c.sig.stakeSol * tierMult;
+        if (p.capMintFrac < 9) {
+          const capMint = Math.min(0.55 * (Number(equity) / 1e9), p.capMintFrac * c.rq);
+          if (stakeSolT * stakeScale * eqMult > capMint) stakeSolT = capMint / Math.max(0.01, stakeScale * eqMult);
+        }
+        const stakeTarget = BigInt(Math.round(stakeSolT * stakeScale * eqMult * 1e9));
         const initSol = c.sig.mech === 'surge' ? p.sgInit : c.sig.mech === 'apex' ? p.apInit : c.sig.mech === 'secondwave' ? p.swInit : c.sig.mech === 'launch' ? p.lcInit : c.sig.mech === 'velocity' ? p.vcInit : c.sig.stakeSol;
         const cap = (state.maxBuyLamports(c.mint) * 97n) / 100n;
         let amt = BigInt(Math.round(initSol * 1e9));
         if (amt > cap) amt = cap;
         if (exposure + amt > exposureCap) amt = exposureCap - exposure;
         if (amt < minBuy) continue;
-        if (sendBuy(c.mint, amt, c.sig.slip, { mech: c.sig.mech, stakeTarget, decisionPrice: c.pr, entryHigh: c.sig.hi, entryRq: c.rq })) {
+        if (sendBuy(c.mint, amt, c.sig.slip, { mech: c.sig.mech, stakeTarget, decisionPrice: c.pr, entryHigh: c.sig.hi, entryRq: c.rq, tier })) {
           slotsFree--;
           exposure += amt;
           if (c.sig.mech === 'launch') launchOpen++;

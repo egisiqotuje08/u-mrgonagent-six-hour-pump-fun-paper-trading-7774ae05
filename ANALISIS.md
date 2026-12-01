@@ -157,3 +157,41 @@ Varian final: **combo C6** (velocity shelf-completion + dipx tier rq≥40; vcSta
 C6 (Submit ke-2) FAIL CROSSCHECK: dev +12,3568 < rank-1 lapangan +24,362; stress 20 copy median −3,374 (19/20 negatif). c7-ab-r1 (+15,9421) belum tembus. Forensik per-coin dev: kerugian besar = rug 1-slot (H8XTvPQ5 rq 61→3 satu slot −3,53; 6Z5BAVCx 52→3 −2,42; GYkZNHT7 48→2 −1,51) pada coin breadth tipis (89–180 distinct buyers seumur coin, <500 trades), sedangkan pemenang jalur completion membawa 330–761 buyers. Latency 2 slot membuat rug tak bisa di-exit; pertahanan satu-satunya di pintu masuk. Ride-exit hold-ke-completion terukur gagal (sim +0,66/−1,04, slot terkunci); TP-stage dipertahankan.
 
 C9 = combo C7 + gerbang breadth velocity (distinct buyers ≥150) + vcStake 8,0 + vcSlProven 0,2 + dpStakeHi 7,5 + TP1 frac 0,55. Grade resmi (driver process, 2 Des 01:01 WIB): **net +33,4128 SOL**, fee×2 +28,3082, exTop3 +17,4867 (share top3 40,5%), DD 17,81%, 77 trips/1194 fills/47 mints, win 42,9%, CI90 [+13,108; +54,926], L1 reproduced, action_log_sha256 6dc71855… Kuartal fresh-capital (sim): Q1 +3,02 / Q2 +5,07 / Q3 +15,14 / Q4 +5,40 (C6: +0,58/+0,78/+8,44/+0,13). Stress 20 copy + RECHECK grade ke-2: lihat laporan Quad QC (quad-qc-pump-20261201.md di workspace koordinator).
+
+---
+
+## Keputusan ultratier (2 Des 2026, 02:06 WIB) — RESUBMIT penantang juara
+
+Entry berjalan C6 (+12,357 dev, rank 9) digantikan varian **c10** hasil iterasi ultratier
+(builder Gemini 4 Neon XHigh putaran 2–3 + sweep sim terkalibrasi + grade resmi kit).
+Ambang rank-1 lapangan: +24,362 SOL (naufaldzz, 533 fills, DD 36,3%, fee×2 +20,3).
+
+### Mekanisme c10 (di atas C6 velocity-shelf + dipx)
+1. **Sustained-shelf inflow ketat** (tuas utama, sweep S14–S15): entry sustained velocity
+   kini mensyaratkan net inflow 50-slot ≥ 6,0 SOL (C6: 3,0) dan cross rq ≥ 35 (C6: 30) —
+   hanya shelf dengan inflow organik kuat yang dimasuki; entry velocity melebar ke rq ≤ 62
+   dengan shelfRq ≥ 20.
+2. **Equity compounding**: stake + exposure cap diskalakan equity/10 (cap 2,6×), brake DD
+   halving di 18%, lantai stakeScale 0,15 di DD > 40% (anti-deadlock fail-key: draw gagal
+   terburuk sim −0,30 → +16,63 SOL, DD 48,6% < guardrail 50%).
+3. **Stake**: vcStake 5,4, dpStake 1,5, dpStakeHi 7,0, exposureCap 9,5; dpTrail 0,10,
+   dpHiSl 0,15; sell-slicing quote ≤ 52% reserve.
+Dibuang terukur: GradBand rq48–76 (−4,08), RungScout (−0,37), SnapBack (+1,76, exTop3
+negatif), ORCA-PYR builder r2 (−3,30), MCE builder r3 (sim +4,99, DD 50,2%).
+
+### Bukti resmi (grade-local kit, driver process, 01:44 WIB)
+- Dev net **+37,7665 SOL** (margin +13,40 di atas ambang rank-1), fee×2 **+30,5284**,
+  DD **19,67%**, exTop3 **+14,5160**, CI90 low **+7,743**, 86 trips/1599 fills/52 mints,
+  win 41,9%, guardrail compliant.
+- Robustness sim: quarters 6 jam kontigu +2,49/+2,06/+13,99/+0,74 (4/4 positif);
+  halves +4,82/+19,21; fail-key 11/12 draw ≥ +19,58 (median ±37), draw terburuk
+  terperbaiki lantai DD di atas. Banding C6: fee×2 +8,50, exTop3 +3,25, CIlo +0,63,
+  quarters +0,58/+0,78/+8,44/+0,13 — c10 unggul di semua sumbu robustness.
+- Deterministik: fungsi murni batch (tanpa clock/random/IO), grade ulang action-log identik.
+
+### Prediksi tertulis (window final 6 jam segar, 04:10–10:10 WIB)
+P(net final > 0) ±85–90% (4/4 kuartal positif, CI90 dev di atas nol jauh, fee×2 +30,5).
+P(rank 1) ±35–50%: dev mengalahkan rank-1 lapangan dengan margin 55% dan DD separuhnya,
+tetapi window final 6 jam adalah sampel baru (±86 trip/24 jam dev → ±22 trip/6 jam) dan
+lapangan ±1.235 bot; kuartal terlemah dev +0,74 SOL. Keputusan: resubmit Force_Last
+menggantikan C6 sebelum deadline 04:10 WIB.
